@@ -1,6 +1,9 @@
 # OpenTofu provider for Sylve
 
-Version 0.2.0 targets the [Sylve 0.3.1 API](https://sylve.io/api-reference/).
+Version 0.3.0 targets the Sylve 0.3.1 development API at commit
+`336525616b4cfbb9f5b4f5139a2addcabdfa03a5`, as reported by `/api/info/node`.
+That build is 310 commits past the `v0.3.1` tag and exposes substantially more
+API surface than the numbered release.
 Use the endpoint of the Sylve node where the guests and templates are managed.
 Guests are provisioned stopped. Start them in Sylve when ready.
 
@@ -17,21 +20,40 @@ export SYLVE_ENDPOINT='https://sylve.home.arpa:8181'
 # Alternatively, supply SYLVE_USERNAME and SYLVE_PASSWORD.
 # For PAM login, set SYLVE_AUTH_TYPE=pam.
 # For a private CA, set SYLVE_CA_FILE=/path/to/sylve-ca.pem.
+# Plain HTTP or an untrusted HTTPS certificate requires SYLVE_INSECURE=true.
 ```
 
 The default provider mirror is `~/.terraform.d/plugins`. If your CLI config
 sets `provider_installation` explicitly, include that directory as a
 filesystem mirror for `registry.opentofu.org/local/sylve` and exclude this
-provider from direct installation. You can also set `endpoint` and `ca_file`
-in the provider block.
+provider from direct installation. You can also configure `endpoint`, `token`,
+`username`, `password`, `auth_type`, `ca_file`, and `insecure` in the provider
+block. Provider authentication attributes take precedence over their
+`SYLVE_*` environment variables; token and password are sensitive. Plain HTTP
+requires `insecure = true`, and `insecure` cannot be combined with `ca_file`.
 
 Copy the configuration you need from [the four provisioning examples](examples/provision/main.tf).
 Set the pool, switch, available guest IDs, addresses, download UUIDs and
 template IDs for your node. Set Terraform input variables in a tfvars file
 or with the usual `TF_VAR_` environment variables. Then run `tofu init`,
 `tofu plan` and `tofu apply`. When upgrading an existing configuration, update
-its provider version to 0.2.0 and run `tofu init -upgrade`. Existing template
+its provider version to 0.3.0 and run `tofu init -upgrade`. Existing template
 VM configurations can keep the same resource addresses and attributes.
+
+## Read-only data sources
+
+`sylve_node` provides typed node identity, version, capacity, and guest IDs.
+Collection data sources expose canonical JSON in the sensitive `data_json`
+attribute and can be decoded with `jsondecode`. They cover VMs, jails,
+containers, clustering and backups, storage, networking and firewall, file
+services, certificates, notifications, system devices, downloads, and
+cloud-init templates. See [the data-source example](examples/data-sources/main.tf)
+and [the inventory](docs/inventory.md) for the complete list.
+
+`sylve_api` is a GET-only escape hatch for parameterized and newly added API
+paths. It accepts only an API-relative path and cannot change Sylve state. Its
+`data_json` output is sensitive because arbitrary responses may contain private
+configuration.
 
 ## Provisioning options
 
