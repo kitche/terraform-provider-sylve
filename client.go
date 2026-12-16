@@ -17,6 +17,14 @@ type sylveClient struct {
 	http                                *http.Client
 	authMu                              sync.Mutex
 	token, username, password, authType string
+	staticToken                         bool
+}
+
+type apiEnvelope[T any] struct {
+	Status  string `json:"status"`
+	Message string `json:"message"`
+	Error   string `json:"error"`
+	Data    T      `json:"data"`
 }
 
 type apiError struct {
@@ -62,15 +70,43 @@ func (c *sylveClient) call(ctx context.Context, method, path string, input, outp
 	if err != nil {
 		return err
 	}
+	err = c.request(ctx, token, method, path, input, output)
+	var api *apiError
+	if method != http.MethodGet || c.staticToken || !errors.As(err, &api) || api.code != http.StatusUnauthorized {
+		return err
+	}
+	// Credential-based sessions may expire during a long plan. Re-authenticate
+	// and replay only idempotent GETs; mutations are never retried implicitly.
+	c.authMu.Lock()
+	if c.token == token {
+		c.token = ""
+	}
+	c.authMu.Unlock()
+	token, err = c.bearer(ctx)
+	if err != nil {
+		return err
+	}
 	return c.request(ctx, token, method, path, input, output)
 }
 
-func (c *sylveClient) request(ctx context.Context, token, method, path string, input, output any) error {
-	timeout := 45 * time.Second
-	if method == http.MethodPost && path == "/vm" {
-		timeout = 30 * time.Minute
+func requestTimeout(method, path string) time.Duration {
+	if method == http.MethodPost && path == "/auth/login" {
+		return 45 * time.Second
 	}
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	switch method {
+	case http.MethodGet, http.MethodHead:
+		return 45 * time.Second
+	case http.MethodPut, http.MethodPatch:
+		return 2 * time.Minute
+	case http.MethodPost, http.MethodDelete:
+		return 30 * time.Minute
+	default:
+		return 45 * time.Second
+	}
+}
+
+func (c *sylveClient) request(ctx context.Context, token, method, path string, input, output any) error {
+	ctx, cancel := context.WithTimeout(ctx, requestTimeout(method, path))
 	defer cancel()
 	var body io.Reader
 	if input != nil {
@@ -85,6 +121,7 @@ func (c *sylveClient) request(ctx context.Context, token, method, path string, i
 		return err
 	}
 	req.Header.Set("Accept", "application/json")
+	req.Header.Set("User-Agent", "terraform-provider-sylve/"+providerVersion)
 	if input != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -96,13 +133,14 @@ func (c *sylveClient) request(ctx context.Context, token, method, path string, i
 		return err
 	}
 	defer res.Body.Close()
-
-	var envelope struct {
-		Status  string          `json:"status"`
-		Message string          `json:"message"`
-		Error   string          `json:"error"`
-		Data    json.RawMessage `json:"data"`
+	if res.StatusCode == http.StatusNoContent {
+		if output != nil {
+			return errors.New("Sylve response is missing data")
+		}
+		return nil
 	}
+
+	var envelope apiEnvelope[json.RawMessage]
 	decodeErr := json.NewDecoder(io.LimitReader(res.Body, 32<<20)).Decode(&envelope)
 	if res.StatusCode < 200 || res.StatusCode >= 300 || envelope.Status == "error" {
 		return &apiError{res.StatusCode, envelope.Message, envelope.Error}

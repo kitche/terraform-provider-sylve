@@ -1,8 +1,6 @@
-VERSION := 0.2.0
+VERSION := 0.3.0
 GO ?= go
-PLATFORM := $(shell $(GO) env GOOS)_$(shell $(GO) env GOARCH)
 MIRROR ?= $(HOME)/.terraform.d/plugins
-INSTALL_DIR := $(MIRROR)/registry.opentofu.org/local/sylve/$(VERSION)/$(PLATFORM)
 PLUGIN := terraform-provider-sylve_v$(VERSION)
 
 .PHONY: build test install
@@ -13,5 +11,7 @@ test:
 	$(GO) test ./...
 
 install: build
-	install -d "$(INSTALL_DIR)"
-	install -m 0755 "$(PLUGIN)" "$(INSTALL_DIR)/$(PLUGIN)"
+	@platform="$$("$(GO)" env GOOS)_$$("$(GO)" env GOARCH)"; \
+	install_dir="$(MIRROR)/registry.opentofu.org/local/sylve/$(VERSION)/$$platform"; \
+	install -d "$$install_dir" && \
+	install -m 0755 "$(PLUGIN)" "$$install_dir/$(PLUGIN)"
