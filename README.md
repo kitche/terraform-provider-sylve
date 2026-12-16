@@ -5,7 +5,20 @@ Version 0.3.0 targets the Sylve 0.3.1 development API at commit
 That build is 310 commits past the `v0.3.1` tag and exposes substantially more
 API surface than the numbered release.
 Use the endpoint of the Sylve node where the guests and templates are managed.
-Guests are provisioned stopped. Start them in Sylve when ready.
+Guests are provisioned stopped by default. Start them in Sylve when ready, or
+use the supported start-after-create option for the relevant resource.
+
+## Supported resources
+
+The provider manages Sylve virtual machines, FreeBSD jails, and OCI
+containers:
+
+- `sylve_vm`
+- `sylve_jail`
+- `sylve_container`
+
+Container support includes create, refresh, specification updates, option
+updates, import, and destroy through Sylve's asynchronous lifecycle API.
 
 ## Build and use
 
@@ -51,6 +64,10 @@ services, certificates, notifications, system devices, downloads, and
 cloud-init templates. See [the data-source example](examples/data-sources/main.tf)
 and [the inventory](docs/inventory.md) for the complete list.
 
+Container-specific data sources include `sylve_container`,
+`sylve_containers`, `sylve_container_ports`, `sylve_container_networks`,
+`sylve_container_catalog`, and `sylve_container_registry_credentials`.
+
 `sylve_api` is a GET-only escape hatch for parameterized and newly added API
 paths. It accepts only an API-relative path and cannot change Sylve state. Its
 `data_json` output is sensitive because arbitrary responses may contain private
@@ -62,6 +79,7 @@ configuration.
 | --- | --- | --- |
 | `sylve_vm` | Omit `template_id`. Set `disk_pool` and `disk_size_bytes` to create the boot disk. Set `iso_id` to a Sylve download UUID for installation media or a cloud-init image. | Set `template_id`. The VM inherits its cloned disks, NICs and hardware. Supply `disk_pool` and `disk_size_bytes` to create one additional data disk. |
 | `sylve_jail` | Omit `template_id`. Set `pool` and either `base` (FreeBSD jail base download UUID) or `bootstrap_name` (a completed bootstrap on that pool). Sylve creates the ZFS root dataset. | Set `template_id`. Sylve clones the root dataset. Set `pool` to override the template pool. |
+| `sylve_container` | Set `oc_id`, `name`, `pool`, `image`, and `os`. The default Sylve container network is used unless `network` is set. | Container templates are not exposed as a Terraform clone mode. Use an OCI image or Sylve catalog metadata. |
 
 ### Containers
 
@@ -70,8 +88,32 @@ build. It supports asynchronous create, spec update/recreation, option updates,
 read, import, and asynchronous deletion. Configuration includes OCI image and
 OS, command and entrypoint, environment, networking and published ports,
 mounts, resource limits, restart policy, boot ordering, and catalog/stack
-metadata. `sylve_container` reads one container by OCID; `sylve_containers`
-reads the collection.
+metadata. The `sylve_container` data source reads one container by OCID;
+`sylve_containers` reads the collection.
+
+Minimal container example:
+
+```hcl
+resource "sylve_container" "web" {
+  oc_id = 301
+  name  = "web"
+  pool  = "zroot"
+  image = "docker.io/library/nginx:latest"
+  os    = "linux"
+
+  ports = [{
+    protocol       = "tcp"
+    host_port      = 8080
+    container_port = 80
+  }]
+
+  start_after_create = true
+}
+```
+
+See [`examples/container/main.tf`](examples/container/main.tf) for environment
+variables, mounts, resource limits, restart policy, boot ordering, and destroy
+behavior.
 
 Container start, stop, restart, kill, exec, terminal, image pull, and update
 checks are operational actions rather than Terraform-managed state, so the
