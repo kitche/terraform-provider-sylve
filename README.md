@@ -81,6 +81,45 @@ configuration.
 | `sylve_jail` | Omit `template_id`. Set `pool` and either `base` (FreeBSD jail base download UUID) or `bootstrap_name` (a completed bootstrap on that pool). Sylve creates the ZFS root dataset. | Set `template_id`. Sylve clones the root dataset. Set `pool` to override the template pool. |
 | `sylve_container` | Set `oc_id`, `name`, `pool`, `image`, and `os`. The default Sylve container network is used unless `network` is set. | Container templates are not exposed as a Terraform clone mode. Use an OCI image or Sylve catalog metadata. |
 
+### Virtual machines
+
+Create a fresh VM from a cloud-init image registered in Sylve's downloads:
+
+```hcl
+resource "sylve_vm" "web" {
+  rid             = 301
+  name            = "web-vm"
+  iso_id          = "<Sylve cloud-image download UUID>"
+  disk_pool       = "zroot"
+  disk_size_bytes = 24 * 1024 * 1024 * 1024
+  cores           = 2
+  memory_bytes    = 2 * 1024 * 1024 * 1024
+}
+```
+
+To clone a VM template instead, set `template_id` and omit `iso_id`. See
+[`examples/provision/main.tf`](examples/provision/main.tf) for template cloning,
+cloud-init networking, additional disks, and other provisioning options.
+
+### FreeBSD jails
+
+Create a fresh jail from a FreeBSD jail-base download registered in Sylve:
+
+```hcl
+resource "sylve_jail" "app" {
+  ctid = 302
+  name = "app-jail"
+  pool = "zroot"
+  base = "<Sylve jail-base download UUID>"
+
+  root_quota_bytes = 8 * 1024 * 1024 * 1024
+}
+```
+
+To clone a jail template instead, set `template_id`; the clone can inherit its
+pool from the template. The [provisioning example](examples/provision/main.tf)
+also shows static networking and fresh and cloned jail configurations.
+
 ### Containers
 
 `sylve_container` manages the container API enabled in the targeted Sylve
