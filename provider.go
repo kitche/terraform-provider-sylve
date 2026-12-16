@@ -102,11 +102,16 @@ func (*sylveProvider) Configure(ctx context.Context, req provider.ConfigureReque
 }
 
 func (*sylveProvider) Resources(context.Context) []func() resource.Resource {
-	return []func() resource.Resource{func() resource.Resource { return &vmResource{} }, func() resource.Resource { return &jailResource{} }}
+	return []func() resource.Resource{
+		func() resource.Resource { return &vmResource{} },
+		func() resource.Resource { return &jailResource{} },
+		func() resource.Resource { return &containerResource{} },
+	}
 }
 
 func (*sylveProvider) DataSources(context.Context) []func() datasource.DataSource {
-	return sylveDataSources()
+	dataSources := sylveDataSources()
+	return append(dataSources, func() datasource.DataSource { return &containerDataSource{} })
 }
 
 type clientConfig struct {

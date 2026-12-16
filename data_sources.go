@@ -147,8 +147,10 @@ func validAPIPath(value string) bool {
 	path := strings.ToLower(strings.TrimRight(u.Path, "/"))
 	if strings.HasPrefix(path, "/auth/") || strings.HasPrefix(path, "/vnc/") ||
 		strings.Contains(path, "/terminal") || strings.Contains(path, "/console") ||
-		strings.Contains(path, "/stream") || strings.HasSuffix(path, "/download") ||
-		strings.HasSuffix(path, "/archive") || strings.HasSuffix(path, "/logs/live") {
+		strings.Contains(path, "/stream") || strings.Contains(path, "/ticket") ||
+		strings.HasSuffix(path, "/download") || strings.HasSuffix(path, "/archive") ||
+		strings.HasSuffix(path, "/logs") || strings.HasSuffix(path, "/logs/live") ||
+		strings.HasSuffix(path, "/icon") {
 		return false
 	}
 	return true
@@ -232,7 +234,10 @@ var endpointDataSources = []endpointDataSourceSpec{
 	{"jail_templates", "/jail/templates", "Reads jail templates."},
 
 	{"containers", "/container", "Reads Podman containers managed by Sylve."},
+	{"container_ports", "/container/ports", "Reads host ports currently used by containers and other services."},
 	{"container_networks", "/container/networks", "Reads container networks."},
+	{"container_catalog", "/container/catalog", "Reads the available container application catalog."},
+	{"container_registry_credentials", "/container/registry-credentials", "Reads container registry credential metadata; passwords are omitted by Sylve."},
 	{"cluster", "/cluster", "Reads cluster configuration and state."},
 	{"cluster_nodes", "/cluster/nodes", "Reads cluster nodes."},
 	{"backup_jobs", "/cluster/backups/jobs", "Reads cluster backup jobs."},

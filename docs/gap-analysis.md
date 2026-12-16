@@ -4,11 +4,12 @@ Target: live Sylve `0.3.1`, commit
 `336525616b4cfbb9f5b4f5139a2addcabdfa03a5` (`v0.3.1-310-g33652561`).
 
 This report distinguishes read coverage from declarative lifecycle coverage. The
-provider now has a GET-only data-source path for the current API surface, but it
-is **not yet at full managed-resource parity**. Implementing unverified create,
-update, and delete semantics against the production node would violate the
-read-only constraint. The unresolved lifecycle questions at the end are the
-intentional stopping point requested in the project brief.
+provider now has a GET-only data-source path for the current API surface and a
+source-backed container resource, but it is **not yet at full managed-resource
+parity**. No create, update, or delete request was sent to the production node;
+container lifecycle behavior was implemented from the exact source contract and
+mock HTTP tests. The unresolved lifecycle questions at the end still require a
+disposable mutation-capable fixture.
 
 ## Priority 1: compatibility and broken behavior
 
@@ -95,7 +96,7 @@ still required for lifecycle parity.
 
 | Domain | Managed-resource candidates |
 | --- | --- |
-| Containers | containers, container networks, options, storage/network attachments; image pull/build and runtime actions are operations |
+| Containers | container networks and registry credentials remain candidates; `sylve_container` now manages the core container and its embedded spec/options, while image pull/build and runtime actions remain operations |
 | Network | named objects, standard/manual switches, DHCP ranges, static routes, WireGuard clients, dynamic DNS entries, mDNS records |
 | Firewall | traffic rules, NAT rules, aliases/configuration; advanced host firewall settings have pending keep/revert semantics |
 | ZFS | filesystems, volumes, snapshots, periodic snapshot jobs, scrub schedules; pool construction and device changes are destructive workflows |
@@ -132,7 +133,8 @@ provider adds action resources with clear idempotency and failure recovery.
 ## API response observations
 
 Authenticated discovery used only GET after login. It confirmed real response
-shapes for node info, guest collections/templates, containers, network objects,
+shapes for node info, guest collections/templates, containers, container ports,
+container networks, catalog and registry credential metadata, network objects,
 switches/routes/firewall, ZFS pools/datasets/snapshots, storage services,
 system configuration/devices, certificates, cluster objects, notifications,
 downloads and cloud-init templates. Some service-dependent collection paths can
@@ -147,8 +149,8 @@ source shape is stable and contains no secret material.
 ## Breaking changes
 
 None. Existing `sylve_vm` and `sylve_jail` names and attributes are unchanged.
-HTTPS remains the default. Added provider attributes and data sources are
-additive. The provider version advances from 0.2.0 to 0.3.0.
+HTTPS remains the default. Added provider attributes, data sources, and the new
+`sylve_container` resource are additive. The provider version remains 0.3.0.
 
 ## Open questions requiring a disposable mutation-capable Sylve node
 
@@ -167,8 +169,9 @@ update, or safe deletion.
    detach it, destroy its backing storage/object, or both?
 6. How should asynchronous tasks be cancelled or recovered after provider
    timeout? Is retrying the original request idempotent?
-7. Do container OCI IDs change on recreate, and should name or internal database
-   ID be the Terraform identity?
+7. Confirm under acceptance testing that Podman runtime IDs can change on spec
+   recreation while Sylve OCID plus record identity remains stable, as the source
+   contract indicates.
 8. How should firewall and host-network keep/revert confirmation windows be
    represented so Terraform cannot accidentally strand the node?
 9. How are cluster-owned objects redirected or leased when the provider connects

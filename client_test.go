@@ -130,7 +130,10 @@ func TestValidAPIPath(t *testing.T) {
 			t.Errorf("expected valid path %q", value)
 		}
 	}
-	for _, value := range []string{"network/switch", "//example.com/path", "https://example.com", "/../auth", "/a/./b", "/path#fragment", `/path\\other`, "/auth/users", "/vnc/5900", "/vm/1/console", "/events/stream", "/system/file-explorer/download", "/network/firewall/logs/live"} {
+	for _, value := range []string{"network/switch", "//example.com/path", "https://example.com", "/../auth", "/a/./b", "/path#fragment",
+		"/container/301/logs",
+		"/container/catalog/builtin/icon",
+		"/utilities/downloads/ticket/abc", `/path\\other`, "/auth/users", "/vnc/5900", "/vm/1/console", "/events/stream", "/system/file-explorer/download", "/network/firewall/logs/live"} {
 		if validAPIPath(value) {
 			t.Errorf("expected invalid path %q", value)
 		}

@@ -32,7 +32,8 @@ block. Provider authentication attributes take precedence over their
 `SYLVE_*` environment variables; token and password are sensitive. Plain HTTP
 requires `insecure = true`, and `insecure` cannot be combined with `ca_file`.
 
-Copy the configuration you need from [the four provisioning examples](examples/provision/main.tf).
+Copy the configuration you need from [the provisioning examples](examples/provision/main.tf)
+or the [container example](examples/container/main.tf).
 Set the pool, switch, available guest IDs, addresses, download UUIDs and
 template IDs for your node. Set Terraform input variables in a tfvars file
 or with the usual `TF_VAR_` environment variables. Then run `tofu init`,
@@ -61,6 +62,22 @@ configuration.
 | --- | --- | --- |
 | `sylve_vm` | Omit `template_id`. Set `disk_pool` and `disk_size_bytes` to create the boot disk. Set `iso_id` to a Sylve download UUID for installation media or a cloud-init image. | Set `template_id`. The VM inherits its cloned disks, NICs and hardware. Supply `disk_pool` and `disk_size_bytes` to create one additional data disk. |
 | `sylve_jail` | Omit `template_id`. Set `pool` and either `base` (FreeBSD jail base download UUID) or `bootstrap_name` (a completed bootstrap on that pool). Sylve creates the ZFS root dataset. | Set `template_id`. Sylve clones the root dataset. Set `pool` to override the template pool. |
+
+### Containers
+
+`sylve_container` manages the container API enabled in the targeted Sylve
+build. It supports asynchronous create, spec update/recreation, option updates,
+read, import, and asynchronous deletion. Configuration includes OCI image and
+OS, command and entrypoint, environment, networking and published ports,
+mounts, resource limits, restart policy, boot ordering, and catalog/stack
+metadata. `sylve_container` reads one container by OCID; `sylve_containers`
+reads the collection.
+
+Container start, stop, restart, kill, exec, terminal, image pull, and update
+checks are operational actions rather than Terraform-managed state, so the
+provider does not call them during refresh. Set `start_after_create = true` if
+Sylve should start a newly created container. Environment values are sensitive
+but are still stored in OpenTofu state; use an encrypted remote state backend.
 
 VM disks default to ZFS zvols with VirtIO block emulation. Set
 `disk_type = "raw"` for a raw disk on ZFS. Fresh VMs default to 2 GiB of RAM,
@@ -110,12 +127,14 @@ Omit creation inputs when importing to avoid planning a replacement.
 ```sh
 tofu import sylve_vm.ol9 302
 tofu import sylve_jail.app 304
+tofu import sylve_container.web 301
 ```
 
 VM deletion retains disks by default. Set `delete_volumes_on_destroy` for
 eligible zvols and `delete_raw_disks_on_destroy` for eligible raw disks.
 Jail deletion retains the root dataset unless `delete_root_on_destroy`
 is true. Retained storage can block recreating the same RID or CTID.
+Container deletion retains volumes unless `delete_volumes_on_destroy` is true.
 Review the plan before replacing a guest and check Sylve for retained disks.
 Stop guests through Sylve when required before destroying them.
 

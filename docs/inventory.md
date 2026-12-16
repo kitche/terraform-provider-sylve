@@ -30,9 +30,11 @@ credentials and the login token were not retained.
 | --- | --- | --- | --- |
 | `sylve_vm` resource | `GET/POST /vm[/<rid>]`; `PUT /vm/<rid>/options/name`; `PUT /vm/<rid>/options/cloud-init`; `POST /vm/<rid>/storage`; `POST /vm/templates/<template>/vms`; lifecycle task GETs; `DELETE /vm/<rid>` | Inputs: `rid`, `name`, `template_id`, `disk_pool`, `disk_size_bytes`, `disk_type`, `iso_id`, `switch_name`, `ipv4_cidr`, `ipv4_gateway`, `cloud_init_user_data`, `memory_bytes`, `cores`, `rewrite_cloud_init_identity`, deletion flags. Computed: record identity, RAM and CPU topology. | Create/read/update name/delete/import; async create polling; 404 removes state; replacement for provisioning inputs. Client transport has mock HTTP tests. Resource CRUD has no acceptance test because it mutates state. |
 | `sylve_jail` resource | `GET/POST /jail[/<ctid>]`; `PUT /jail/<ctid>/options/name`; `POST/PATCH /jail/<ctid>/networks`; `PUT /zfs/datasets/filesystem/<guid>`; `POST /jail/templates/<template>/jails`; lifecycle task GETs; `DELETE /jail/<ctid>` | Inputs: `ctid`, `name`, `template_id`, `pool`, `base`, `bootstrap_name`, `switch_name`, `ipv4_cidr`, `ipv4_gateway`, `dhcp`, `root_quota_bytes`, deletion flag. Computed: record identity and root dataset GUID. | Create/read/update name/delete/import; async create polling; 404 removes state; replacement for provisioning inputs. Client transport has mock HTTP tests. Resource CRUD has no acceptance test because it mutates state. |
+| `sylve_container` resource | `GET/POST /container[/<ocid>]`; `PUT /container/<ocid>`; `PATCH /container/<ocid>/options`; lifecycle task GETs; `DELETE /container/<ocid>?deleteVolumes=<bool>` | Inputs include OCID, name/title/description, pool, OCI image/OS, process configuration, environment, container network/IP/ports, mounts, restart policy, resource limits, boot ordering, stack metadata, and deletion behavior. Computed fields include record identity, runtime state/ID, usage, update digest, pending creation, and timestamps. | Asynchronous create/spec-update/delete polling; synchronous option update; read/import; 404 removes state; record identity guards OCID reuse. Mock HTTP task coverage and non-mutating OpenTofu schema planning pass. Live mutation acceptance remains intentionally deferred. |
 
-Both resources preserve the 0.2.0 public schema. The provider has not guessed at
-additional mutating fields that could not be verified safely; those gaps are in
+The VM and jail resources preserve the 0.2.0 public schema. Container support is
+additive and follows the exact live source contract; unverified mutation behavior
+is called out explicitly. Other managed-resource gaps are in
 [gap-analysis.md](gap-analysis.md).
 
 ## Provider configuration
@@ -63,7 +65,9 @@ flattening unstable API internals into Terraform's public schema.
 | `sylve_jails` | `/jail` | sensitive `data_json` | Live HTTP 200 shape captured |
 | `sylve_jail_templates` | `/jail/templates` | sensitive `data_json` | Live HTTP 200 shape captured |
 | `sylve_containers` | `/container` | sensitive `data_json` | Live HTTP 200 shape captured |
-| `sylve_container_networks` | `/container/networks` | sensitive `data_json` | Live HTTP 200 shape captured |
+| `sylve_container` | `/container/<ocid>` | Typed OCID, name, title, description, pool, image, OS, runtime state and update availability; sensitive `data_json` | Source-backed typed detail read; live collection is currently empty |
+| `sylve_container_ports`, `sylve_container_networks` | `/container/ports`, `/container/networks` | sensitive `data_json` | Live HTTP 200 shapes captured after enabling containers |
+| `sylve_container_catalog`, `sylve_container_registry_credentials` | `/container/catalog`, `/container/registry-credentials` | sensitive `data_json`; Sylve omits credential passwords | Live HTTP 200 shapes captured after enabling containers |
 | `sylve_cluster`, `sylve_cluster_nodes` | `/cluster`, `/cluster/nodes` | sensitive `data_json` | Live shape captured where available |
 | `sylve_backup_jobs`, `sylve_backup_targets`, `sylve_replication_policies` | `/cluster/backups/jobs`, `/cluster/backups/targets`, `/cluster/replication/policies` | sensitive `data_json` | Live status/shape captured |
 | `sylve_certificates` | `/certificates` | sensitive `data_json` | Live status/shape captured |
